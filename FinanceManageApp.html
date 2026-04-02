@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ledger — Finance Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f14;
+    --bg2: #13161d;
+    --bg3: #1a1e28;
+    --bg4: #222636;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8eaf0;
+    --text2: #8b909e;
+    --text3: #5a5f6e;
+    --accent: #7ee8a2;
+    --accent2: #4fd1c5;
+    --red: #f87171;
+    --amber: #fbbf24;
+    --blue: #60a5fa;
+    --purple: #a78bfa;
+    --card-radius: 16px;
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-body: 'DM Sans', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  /* ── Layout ── */
+  .app { display: flex; min-height: 100vh; }
+
+  .sidebar {
+    width: 220px;
+    min-height: 100vh;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    flex-shrink: 0;
+    transition: width 0.3s;
+  }
+
+  .logo {
+    padding: 28px 20px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo-mark {
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--accent);
+    letter-spacing: -0.5px;
+  }
+  .logo-sub { font-size: 11px; color: var(--text3); letter-spacing: 0.08em; text-transform: uppercase; margin-top: 2px; }
+
+  nav { padding: 16px 12px; flex: 1; }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    color: var(--text2);
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.15s;
+    margin-bottom: 2px;
+    user-select: none;
+  }
+  .nav-item:hover { background: var(--bg3); color: var(--text); }
+  .nav-item.active { background: rgba(126,232,162,0.1); color: var(--accent); }
+  .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+
+  .role-selector {
+    padding: 16px 12px;
+    border-top: 1px solid var(--border);
+  }
+  .role-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+  .role-toggle {
+    display: flex;
+    background: var(--bg3);
+    border-radius: 10px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .role-btn {
+    flex: 1;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: var(--text2);
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .role-btn.active { background: var(--bg4); color: var(--text); }
+
+  /* ── Main ── */
+  .main { flex: 1; overflow: hidden; }
+
+  .topbar {
+    padding: 20px 28px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .page-title { font-family: var(--font-display); font-size: 20px; font-weight: 400; color: var(--text); }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .badge {
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .badge-admin { background: rgba(167,139,250,0.15); color: var(--purple); }
+  .badge-viewer { background: rgba(96,165,250,0.15); color: var(--blue); }
+  .avatar {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: rgba(126,232,162,0.2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 600; color: var(--accent);
+  }
+
+  .content { padding: 28px; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ── Cards ── */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    padding: 20px;
+  }
+  .card-label {
+    font-size: 11px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 10px;
+  }
+  .card-value {
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 400;
+    line-height: 1;
+    color: var(--text);
+    letter-spacing: -0.5px;
+  }
+  .card-value.income { color: var(--accent); }
+  .card-value.expense { color: var(--red); }
+  .card-delta {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--text3);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .delta-up { color: var(--accent); }
+  .delta-down { color: var(--red); }
+
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .chart-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    padding: 20px;
+  }
+  .chart-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .chart-title { font-size: 13px; font-weight: 500; color: var(--text); }
+  .chart-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+  /* ── Insights ── */
+  .insights-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .insight-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    padding: 20px;
+  }
+  .insight-icon { font-size: 22px; margin-bottom: 10px; }
+  .insight-title { font-size: 12px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .insight-value { font-family: var(--font-display); font-size: 20px; font-weight: 400; color: var(--text); }
+  .insight-desc { font-size: 12px; color: var(--text2); margin-top: 4px; }
+
+  /* ── Transactions ── */
+  .filters-bar {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .search-input, .filter-select {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 14px;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .search-input { flex: 1; min-width: 200px; }
+  .search-input::placeholder { color: var(--text3); }
+  .search-input:focus, .filter-select:focus { border-color: var(--border2); }
+  .filter-select { cursor: pointer; }
+  .filter-select option { background: var(--bg3); }
+
+  .tx-table-wrap {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    overflow: hidden;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  thead tr { border-bottom: 1px solid var(--border); }
+  th {
+    padding: 12px 16px;
+    text-align: left;
+    font-size: 11px;
+    color: var(--text3);
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  th:hover { color: var(--text2); }
+  th .sort-icon { margin-left: 4px; opacity: 0.4; }
+  th.sorted .sort-icon { opacity: 1; color: var(--accent); }
+
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.12s;
+  }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--bg3); }
+  td { padding: 13px 16px; font-size: 13px; }
+
+  .tx-category {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .cat-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .tx-amount { font-family: var(--font-mono); font-size: 13px; font-weight: 500; }
+  .tx-amount.income { color: var(--accent); }
+  .tx-amount.expense { color: var(--red); }
+  .tx-date { color: var(--text2); font-size: 12px; font-family: var(--font-mono); }
+  .tx-type {
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 500;
+    display: inline-block;
+  }
+  .tx-type.income { background: rgba(126,232,162,0.12); color: var(--accent); }
+  .tx-type.expense { background: rgba(248,113,113,0.12); color: var(--red); }
+
+  /* ── Admin ── */
+  .add-btn {
+    background: var(--accent);
+    color: #0d1a14;
+    border: none;
+    border-radius: 10px;
+    padding: 9px 18px;
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .add-btn:hover { opacity: 0.88; }
+  .export-btn {
+    background: var(--bg3);
+    color: var(--text2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-family: var(--font-body);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .export-btn:hover { background: var(--bg4); color: var(--text); }
+
+  /* ── Modal ── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: 20px;
+    padding: 28px;
+    width: 420px;
+    max-width: 95vw;
+  }
+  .modal-title { font-family: var(--font-display); font-size: 18px; font-weight: 400; margin-bottom: 20px; }
+  .form-group { margin-bottom: 14px; }
+  .form-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 6px; display: block; }
+  .form-input, .form-select {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .form-input:focus, .form-select:focus { border-color: var(--accent); }
+  .form-select option { background: var(--bg3); }
+  .form-row { display: flex; gap: 12px; }
+  .form-row .form-group { flex: 1; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 20px; justify-content: flex-end; }
+  .btn-cancel {
+    background: transparent;
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 9px 18px;
+    color: var(--text2);
+    font-family: var(--font-body);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .btn-cancel:hover { background: var(--bg3); }
+  .btn-submit {
+    background: var(--accent);
+    border: none;
+    border-radius: 10px;
+    padding: 9px 18px;
+    color: #0d1a14;
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* ── Empty state ── */
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text3);
+  }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty-title { font-size: 15px; color: var(--text2); margin-bottom: 6px; }
+
+  /* ── Donut legend ── */
+  .donut-legend { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .legend-item { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .legend-label { color: var(--text2); flex: 1; }
+  .legend-val { font-family: var(--font-mono); color: var(--text); font-size: 11px; }
+
+  /* ── Monthly compare ── */
+  .month-bars { display: flex; flex-direction: column; gap: 10px; }
+  .month-row { display: flex; align-items: center; gap: 12px; font-size: 12px; }
+  .month-name { width: 32px; color: var(--text2); font-family: var(--font-mono); }
+  .month-bar-track { flex: 1; height: 6px; background: var(--bg4); border-radius: 3px; overflow: hidden; }
+  .month-bar-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+  .month-amt { width: 70px; text-align: right; font-family: var(--font-mono); color: var(--text2); }
+
+  /* ── Responsive ── */
+
+  @media (max-width: 960px) {
+    .charts-grid { grid-template-columns: 1fr; }
+    .sidebar { width: 64px; }
+    .logo-sub, .nav-item span, .role-label { display: none; }
+    .role-selector { padding: 12px 8px; }
+    .role-toggle { flex-direction: column; gap: 4px; }
+    .role-btn { font-size: 9px; padding: 4px 2px; }
+    .logo { padding: 20px 12px 16px; text-align: center; }
+    .logo-mark { font-size: 16px; }
+    .nav-item { justify-content: center; padding: 10px 0; }
+    .nav-icon { width: auto; font-size: 18px; }
+    .content { padding: 16px; }
+    .topbar { padding: 14px 16px; }
+    .summary-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  @media (max-width: 600px) {
+    .app { flex-direction: column; }
+    .sidebar { display: none; }
+    .bottom-nav { display: flex !important; }
+    .main { width: 100%; }
+    .topbar { padding: 12px 16px; position: sticky; top: 0; }
+    .page-title { font-size: 17px; }
+    .content { padding: 12px 12px 80px; }
+    .summary-grid { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+    .card { padding: 14px; }
+    .card-value { font-size: 22px; }
+    .card-label { font-size: 10px; }
+    .charts-grid { grid-template-columns: 1fr; gap: 12px; }
+    .chart-card { padding: 14px; }
+    .insights-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .insight-card { padding: 14px; }
+    .insight-value { font-size: 17px; }
+    .filters-bar { flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .search-input { width: 100%; min-width: unset; }
+    .filter-select { width: 100%; }
+    .filters-bar > div:last-child { margin-left: 0 !important; width: 100%; }
+    .export-btn, .add-btn { flex: 1; justify-content: center; }
+    .tx-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { min-width: 520px; }
+    .modal-overlay { align-items: flex-end; }
+    .modal { width: 100%; max-width: 100%; border-radius: 20px 20px 0 0; padding: 24px 20px; max-height: 90vh; overflow-y: auto; }
+    .form-row { flex-direction: column; gap: 0; }
+  }
+
+  @media (max-width: 380px) {
+    .summary-grid { grid-template-columns: 1fr; }
+    .insights-grid { grid-template-columns: 1fr; }
+    .card-value { font-size: 20px; }
+  }
+
+  .bottom-nav {
+    display: none;
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: 64px;
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    z-index: 50;
+    justify-content: space-around;
+    align-items: center;
+    padding: 0 8px;
+  }
+  .bottom-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 8px 20px;
+    border-radius: 12px;
+    cursor: pointer;
+    color: var(--text3);
+    font-size: 10px;
+    font-weight: 500;
+    transition: all 0.15s;
+    user-select: none;
+    flex: 1;
+  }
+  #topbar-role { display: none; background: var(--bg3); border-radius: 10px; padding: 3px; gap: 2px; }
+  @media (max-width: 600px) {
+    #topbar-role { display: flex; }
+    #topbar-role .role-btn { font-size: 11px; padding: 5px 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-mark">◈ Ledger</div>
+      <div class="logo-sub">Finance</div>
+    </div>
+    <nav>
+      <div class="nav-item active" data-page="dashboard">
+        <span class="nav-icon">◫</span>
+        <span>Dashboard</span>
+      </div>
+      <div class="nav-item" data-page="transactions">
+        <span class="nav-icon">↕</span>
+        <span>Transactions</span>
+      </div>
+      <div class="nav-item" data-page="insights">
+        <span class="nav-icon">◉</span>
+        <span>Insights</span>
+      </div>
+    </nav>
+    <div class="role-selector">
+      <div class="role-label">Role</div>
+      <div class="role-toggle">
+        <button class="role-btn active" data-role="admin">Admin</button>
+        <button class="role-btn" data-role="viewer">Viewer</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <div class="topbar">
+      <div class="page-title" id="page-title">Overview</div>
+      <div class="topbar-right">
+        <div class="role-toggle" style="display:flex;" id="topbar-role">
+          <button class="role-btn active" data-role="admin">Admin</button>
+          <button class="role-btn" data-role="viewer">Viewer</button>
+        </div>
+        <span class="badge badge-admin" id="role-badge">Admin</span>
+        <div class="avatar">A</div>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- DASHBOARD PAGE -->
+      <div class="page active" id="page-dashboard">
+        <div class="summary-grid" id="summary-cards"></div>
+        <div class="charts-grid">
+          <div class="chart-card">
+            <div class="chart-header">
+              <div>
+                <div class="chart-title">Balance Trend</div>
+                <div class="chart-sub">6-month rolling view</div>
+              </div>
+            </div>
+            <div style="position:relative;height:220px;"><canvas id="lineChart"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-header">
+              <div>
+                <div class="chart-title">Spending Breakdown</div>
+                <div class="chart-sub">By category</div>
+              </div>
+            </div>
+            <div style="position:relative;height:160px;"><canvas id="donutChart"></canvas></div>
+            <div class="donut-legend" id="donut-legend"></div>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Income vs Expenses</div>
+              <div class="chart-sub">Monthly comparison</div>
+            </div>
+          </div>
+          <div style="position:relative;height:180px;"><canvas id="barChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- TRANSACTIONS PAGE -->
+      <div class="page" id="page-transactions">
+        <div class="filters-bar">
+          <input class="search-input" type="text" placeholder="Search transactions…" id="search-input">
+          <select class="filter-select" id="filter-type">
+            <option value="">All types</option>
+            <option value="income">Income</option>
+            <option value="expense">Expense</option>
+          </select>
+          <select class="filter-select" id="filter-cat">
+            <option value="">All categories</option>
+          </select>
+          <div style="margin-left:auto;display:flex;gap:8px;">
+            <button class="export-btn" id="export-csv">⬇ Export CSV</button>
+            <button class="add-btn" id="add-tx-btn" style="display:none">+ Add</button>
+          </div>
+        </div>
+        <div class="tx-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-sort="date">Date <span class="sort-icon">↕</span></th>
+                <th data-sort="description">Description <span class="sort-icon">↕</span></th>
+                <th data-sort="category">Category <span class="sort-icon">↕</span></th>
+                <th data-sort="type">Type <span class="sort-icon">↕</span></th>
+                <th data-sort="amount" style="text-align:right">Amount <span class="sort-icon">↕</span></th>
+                <th id="action-col" style="display:none">Action</th>
+              </tr>
+            </thead>
+            <tbody id="tx-body"></tbody>
+          </table>
+        </div>
+        <div id="tx-empty" class="empty-state" style="display:none">
+          <div class="empty-icon">◎</div>
+          <div class="empty-title">No transactions found</div>
+          <div>Try adjusting your filters</div>
+        </div>
+      </div>
+
+      <!-- INSIGHTS PAGE -->
+      <div class="page" id="page-insights">
+        <div class="insights-grid" id="insights-grid"></div>
+        <div class="charts-grid">
+          <div class="chart-card">
+            <div class="chart-header">
+              <div>
+                <div class="chart-title">Monthly Spending</div>
+                <div class="chart-sub">Expenses by month</div>
+              </div>
+            </div>
+            <div class="month-bars" id="month-bars" style="margin-top:8px;"></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-header">
+              <div>
+                <div class="chart-title">Top Categories</div>
+                <div class="chart-sub">Expense distribution</div>
+              </div>
+            </div>
+            <div style="position:relative;height:220px;"><canvas id="hbarChart"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Bottom Nav (mobile) -->
+<nav class="bottom-nav" id="bottom-nav">
+  <div class="bottom-nav-item active" data-page="dashboard">
+    <span class="bnav-icon">◫</span>
+    <span>Dashboard</span>
+  </div>
+  <div class="bottom-nav-item" data-page="transactions">
+    <span class="bnav-icon">↕</span>
+    <span>Transactions</span>
+  </div>
+  <div class="bottom-nav-item" data-page="insights">
+    <span class="bnav-icon">◉</span>
+    <span>Insights</span>
+  </div>
+</nav>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-title">New Transaction</div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Type</label>
+        <select class="form-select" id="m-type">
+          <option value="expense">Expense</option>
+          <option value="income">Income</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Date</label>
+        <input class="form-input" type="date" id="m-date">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Description</label>
+      <input class="form-input" type="text" id="m-desc" placeholder="e.g. Netflix subscription">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Amount ($)</label>
+        <input class="form-input" type="number" id="m-amount" placeholder="0.00" min="0" step="0.01">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Category</label>
+        <select class="form-select" id="m-cat">
+          <option value="Food">Food</option>
+          <option value="Housing">Housing</option>
+          <option value="Transport">Transport</option>
+          <option value="Entertainment">Entertainment</option>
+          <option value="Health">Health</option>
+          <option value="Utilities">Utilities</option>
+          <option value="Shopping">Shopping</option>
+          <option value="Salary">Salary</option>
+          <option value="Freelance">Freelance</option>
+          <option value="Investment">Investment</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" id="modal-cancel">Cancel</button>
+      <button class="btn-submit" id="modal-submit">Add Transaction</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const CAT_COLORS = {
+  Food: '#f87171',
+  Housing: '#60a5fa',
+  Transport: '#fbbf24',
+  Entertainment: '#a78bfa',
+  Health: '#34d399',
+  Utilities: '#fb923c',
+  Shopping: '#f472b6',
+  Salary: '#7ee8a2',
+  Freelance: '#4fd1c5',
+  Investment: '#818cf8',
+  Other: '#94a3b8'
+};
+
+const defaultTx = [
+  {id:1, date:'2025-01-05', description:'Salary',            category:'Salary',        type:'income',  amount:5200},
+  {id:2, date:'2025-01-08', description:'Apartment Rent',    category:'Housing',       type:'expense', amount:1400},
+  {id:3, date:'2025-01-12', description:'Grocery Store',     category:'Food',          type:'expense', amount:180},
+  {id:4, date:'2025-01-15', description:'Netflix',           category:'Entertainment', type:'expense', amount:18},
+  {id:5, date:'2025-01-18', description:'Metro Card',        category:'Transport',     type:'expense', amount:127},
+  {id:6, date:'2025-01-22', description:'Freelance Project', category:'Freelance',     type:'income',  amount:850},
+  {id:7, date:'2025-01-25', description:'Electricity Bill',  category:'Utilities',     type:'expense', amount:92},
+  {id:8, date:'2025-01-28', description:'Doctor Visit',      category:'Health',        type:'expense', amount:65},
+  {id:9, date:'2025-02-05', description:'Salary',            category:'Salary',        type:'income',  amount:5200},
+  {id:10,date:'2025-02-08', description:'Apartment Rent',    category:'Housing',       type:'expense', amount:1400},
+  {id:11,date:'2025-02-10', description:'Restaurant',        category:'Food',          type:'expense', amount:76},
+  {id:12,date:'2025-02-14', description:'Amazon Order',      category:'Shopping',      type:'expense', amount:142},
+  {id:13,date:'2025-02-20', description:'Gym Membership',    category:'Health',        type:'expense', amount:45},
+  {id:14,date:'2025-02-22', description:'Freelance Project', category:'Freelance',     type:'income',  amount:1200},
+  {id:15,date:'2025-02-26', description:'Uber',              category:'Transport',     type:'expense', amount:34},
+  {id:16,date:'2025-03-05', description:'Salary',            category:'Salary',        type:'income',  amount:5200},
+  {id:17,date:'2025-03-07', description:'Apartment Rent',    category:'Housing',       type:'expense', amount:1400},
+  {id:18,date:'2025-03-11', description:'Grocery Store',     category:'Food',          type:'expense', amount:210},
+  {id:19,date:'2025-03-15', description:'Spotify',           category:'Entertainment', type:'expense', amount:11},
+  {id:20,date:'2025-03-19', description:'Bus Pass',          category:'Transport',     type:'expense', amount:85},
+  {id:21,date:'2025-03-22', description:'Dividend',          category:'Investment',    type:'income',  amount:320},
+  {id:22,date:'2025-03-27', description:'Internet Bill',     category:'Utilities',     type:'expense', amount:60},
+  {id:23,date:'2025-04-05', description:'Salary',            category:'Salary',        type:'income',  amount:5500},
+  {id:24,date:'2025-04-07', description:'Apartment Rent',    category:'Housing',       type:'expense', amount:1400},
+  {id:25,date:'2025-04-10', description:'Clothing',          category:'Shopping',      type:'expense', amount:230},
+  {id:26,date:'2025-04-14', description:'Restaurant',        category:'Food',          type:'expense', amount:95},
+  {id:27,date:'2025-04-18', description:'Freelance Project', category:'Freelance',     type:'income',  amount:750},
+  {id:28,date:'2025-04-22', description:'Pharmacy',          category:'Health',        type:'expense', amount:38},
+  {id:29,date:'2025-04-25', description:'Gym Membership',    category:'Health',        type:'expense', amount:45},
+  {id:30,date:'2025-05-05', description:'Salary',            category:'Salary',        type:'income',  amount:5500},
+  {id:31,date:'2025-05-08', description:'Apartment Rent',    category:'Housing',       type:'expense', amount:1400},
+  {id:32,date:'2025-05-12', description:'Grocery Store',     category:'Food',          type:'expense', amount:195},
+  {id:33,date:'2025-05-15', description:'Concert Tickets',   category:'Entertainment', type:'expense', amount:160},
+  {id:34,date:'2025-05-20', description:'Uber',              category:'Transport',     type:'expense', amount:56},
+  {id:35,date:'2025-05-24', description:'Dividend',          category:'Investment',    type:'income',  amount:350},
+  {id:36,date:'2025-06-05', description:'Salary',            category:'Salary',        type:'income',  amount:5500},
+  {id:37,date:'2025-06-08', description:'Apartment Rent',    category:'Housing',       type:'expense', amount:1400},
+  {id:38,date:'2025-06-12', description:'Grocery Store',     category:'Food',          type:'expense', amount:220},
+  {id:39,date:'2025-06-16', description:'Netflix + Hulu',    category:'Entertainment', type:'expense', amount:29},
+  {id:40,date:'2025-06-20', description:'Freelance Project', category:'Freelance',     type:'income',  amount:2100},
+  {id:41,date:'2025-06-23', description:'Electric Bill',     category:'Utilities',     type:'expense', amount:88},
+  {id:42,date:'2025-06-27', description:'Running Shoes',     category:'Shopping',      type:'expense', amount:125},
+];
+
+// State
+let state = {
+  transactions: JSON.parse(localStorage.getItem('ledger_tx')) || defaultTx,
+  role: localStorage.getItem('ledger_role') || 'admin',
+  search: '',
+  filterType: '',
+  filterCat: '',
+  sortKey: 'date',
+  sortDir: -1,
+  nextId: 43
+};
+
+function saveState() {
+  localStorage.setItem('ledger_tx', JSON.stringify(state.transactions));
+  localStorage.setItem('ledger_role', state.role);
+}
+
+// ── CHARTS ────────────────────────────────────────────────────────────────────
+let lineChartInst, donutChartInst, barChartInst, hbarChartInst;
+
+function getMonthlyData() {
+  const months = ['Jan','Feb','Mar','Apr','May','Jun'];
+  const monthKeys = ['2025-01','2025-02','2025-03','2025-04','2025-05','2025-06'];
+  const income = monthKeys.map(k =>
+    state.transactions.filter(t => t.date.startsWith(k) && t.type === 'income').reduce((s,t) => s+t.amount, 0));
+  const expense = monthKeys.map(k =>
+    state.transactions.filter(t => t.date.startsWith(k) && t.type === 'expense').reduce((s,t) => s+t.amount, 0));
+  return { months, income, expense };
+}
+
+function getBalanceTrend() {
+  const { months, income, expense } = getMonthlyData();
+  let bal = 0, balances = [];
+  for (let i = 0; i < months.length; i++) {
+    bal += income[i] - expense[i];
+    balances.push(bal);
+  }
+  return { months, balances };
+}
+
+function getCategorySpend() {
+  const catMap = {};
+  state.transactions.filter(t => t.type === 'expense').forEach(t => {
+    catMap[t.category] = (catMap[t.category] || 0) + t.amount;
+  });
+  return Object.entries(catMap).sort((a,b) => b[1]-a[1]);
+}
+
+function initCharts() {
+  const gridColor = 'rgba(255,255,255,0.04)';
+  const tickColor = '#5a5f6e';
+
+  // Line Chart
+  const { months, balances } = getBalanceTrend();
+  if (lineChartInst) lineChartInst.destroy();
+  lineChartInst = new Chart(document.getElementById('lineChart'), {
+    type: 'line',
+    data: {
+      labels: months,
+      datasets: [{
+        data: balances,
+        borderColor: '#7ee8a2',
+        backgroundColor: 'rgba(126,232,162,0.08)',
+        borderWidth: 2,
+        pointBackgroundColor: '#7ee8a2',
+        pointRadius: 4,
+        pointHoverRadius: 6,
+        fill: true,
+        tension: 0.4
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: '#1a1e28', borderColor: 'rgba(255,255,255,0.1)', borderWidth: 1,
+        titleColor: '#8b909e', bodyColor: '#e8eaf0',
+        callbacks: { label: ctx => ' $' + ctx.parsed.y.toLocaleString() }
+      }},
+      scales: {
+        x: { grid: { color: gridColor }, ticks: { color: tickColor, font: { family: 'DM Mono', size: 11 } } },
+        y: { grid: { color: gridColor }, ticks: { color: tickColor, font: { family: 'DM Mono', size: 11 }, callback: v => '$' + v.toLocaleString() } }
+      }
+    }
+  });
+
+  // Donut Chart
+  const catData = getCategorySpend().slice(0, 5);
+  if (donutChartInst) donutChartInst.destroy();
+  donutChartInst = new Chart(document.getElementById('donutChart'), {
+    type: 'doughnut',
+    data: {
+      labels: catData.map(c => c[0]),
+      datasets: [{ data: catData.map(c => c[1]), backgroundColor: catData.map(c => CAT_COLORS[c[0]] || '#94a3b8'), borderWidth: 0, hoverOffset: 4 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '70%',
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: '#1a1e28', borderColor: 'rgba(255,255,255,0.1)', borderWidth: 1,
+        callbacks: { label: ctx => ' $' + ctx.parsed.toLocaleString() }
+      }}
+    }
+  });
+
+  // Legend
+  const legendEl = document.getElementById('donut-legend');
+  const totalSpend = catData.reduce((s, c) => s + c[1], 0);
+  legendEl.innerHTML = catData.map(([cat, amt]) => `
+    <div class="legend-item">
+      <div class="legend-dot" style="background:${CAT_COLORS[cat] || '#94a3b8'}"></div>
+      <span class="legend-label">${cat}</span>
+      <span class="legend-val">$${amt.toLocaleString()} · ${Math.round(amt/totalSpend*100)}%</span>
+    </div>
+  `).join('');
+
+  // Bar Chart
+  const { income, expense } = getMonthlyData();
+  if (barChartInst) barChartInst.destroy();
+  barChartInst = new Chart(document.getElementById('barChart'), {
+    type: 'bar',
+    data: {
+      labels: months,
+      datasets: [
+        { label: 'Income', data: income, backgroundColor: 'rgba(126,232,162,0.8)', borderRadius: 4 },
+        { label: 'Expenses', data: expense, backgroundColor: 'rgba(248,113,113,0.7)', borderRadius: 4 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: '#1a1e28', borderColor: 'rgba(255,255,255,0.1)', borderWidth: 1,
+        callbacks: { label: ctx => ` ${ctx.dataset.label}: $${ctx.parsed.y.toLocaleString()}` }
+      }},
+      scales: {
+        x: { grid: { display: false }, ticks: { color: tickColor, font: { family: 'DM Mono', size: 11 } } },
+        y: { grid: { color: gridColor }, ticks: { color: tickColor, font: { family: 'DM Mono', size: 11 }, callback: v => '$' + v.toLocaleString() } }
+      }
+    }
+  });
+}
+
+function initInsightsChart() {
+  const catData = getCategorySpend().slice(0, 6);
+  const gridColor = 'rgba(255,255,255,0.04)';
+  const tickColor = '#5a5f6e';
+  if (hbarChartInst) hbarChartInst.destroy();
+  hbarChartInst = new Chart(document.getElementById('hbarChart'), {
+    type: 'bar',
+    data: {
+      labels: catData.map(c => c[0]),
+      datasets: [{ data: catData.map(c => c[1]), backgroundColor: catData.map(c => CAT_COLORS[c[0]] || '#94a3b8'), borderRadius: 4 }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: '#1a1e28', borderColor: 'rgba(255,255,255,0.1)', borderWidth: 1,
+        callbacks: { label: ctx => ' $' + ctx.parsed.x.toLocaleString() }
+      }},
+      scales: {
+        x: { grid: { color: gridColor }, ticks: { color: tickColor, font: { family: 'DM Mono', size: 11 }, callback: v => '$' + v } },
+        y: { grid: { display: false }, ticks: { color: '#8b909e', font: { size: 12 } } }
+      }
+    }
+  });
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function computeSummary() {
+  const tx = state.transactions;
+  const totalIncome = tx.filter(t => t.type === 'income').reduce((s,t) => s+t.amount, 0);
+  const totalExpense = tx.filter(t => t.type === 'expense').reduce((s,t) => s+t.amount, 0);
+  return { balance: totalIncome - totalExpense, income: totalIncome, expense: totalExpense, count: tx.length };
+}
+
+function renderSummaryCards() {
+  const { balance, income, expense, count } = computeSummary();
+  document.getElementById('summary-cards').innerHTML = `
+    <div class="card">
+      <div class="card-label">Total Balance</div>
+      <div class="card-value">$${balance.toLocaleString()}</div>
+      <div class="card-delta"><span class="delta-up">↑</span> Net across all time</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Total Income</div>
+      <div class="card-value income">$${income.toLocaleString()}</div>
+      <div class="card-delta"><span class="delta-up">↑</span> ${count} transactions</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Total Expenses</div>
+      <div class="card-value expense">$${expense.toLocaleString()}</div>
+      <div class="card-delta"><span class="delta-down">↓</span> ${Math.round(expense/income*100)}% of income</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Savings Rate</div>
+      <div class="card-value" style="color:var(--blue)">${Math.round((1 - expense/income)*100)}%</div>
+      <div class="card-delta" style="color:var(--text3)">Income retained</div>
+    </div>
+  `;
+}
+
+function renderTransactions() {
+  let tx = [...state.transactions];
+  if (state.search) tx = tx.filter(t =>
+    t.description.toLowerCase().includes(state.search) ||
+    t.category.toLowerCase().includes(state.search));
+  if (state.filterType) tx = tx.filter(t => t.type === state.filterType);
+  if (state.filterCat) tx = tx.filter(t => t.category === state.filterCat);
+
+  tx.sort((a, b) => {
+    let av = a[state.sortKey], bv = b[state.sortKey];
+    if (typeof av === 'string') return state.sortDir * av.localeCompare(bv);
+    return state.sortDir * (av - bv);
+  });
+
+  const body = document.getElementById('tx-body');
+  const empty = document.getElementById('tx-empty');
+  const isAdmin = state.role === 'admin';
+  document.getElementById('action-col').style.display = isAdmin ? '' : 'none';
+  document.getElementById('add-tx-btn').style.display = isAdmin ? 'flex' : 'none';
+
+  if (tx.length === 0) {
+    body.innerHTML = '';
+    empty.style.display = 'block';
+    document.querySelector('.tx-table-wrap').style.display = 'none';
+    return;
+  }
+  empty.style.display = 'none';
+  document.querySelector('.tx-table-wrap').style.display = '';
+
+  body.innerHTML = tx.map(t => `
+    <tr>
+      <td class="tx-date">${t.date}</td>
+      <td style="color:var(--text)">${t.description}</td>
+      <td>
+        <div class="tx-category">
+          <div class="cat-dot" style="background:${CAT_COLORS[t.category]||'#94a3b8'}"></div>
+          ${t.category}
+        </div>
+      </td>
+      <td><span class="tx-type ${t.type}">${t.type}</span></td>
+      <td style="text-align:right"><span class="tx-amount ${t.type}">${t.type==='income'?'+':'-'}$${t.amount.toLocaleString()}</span></td>
+      ${isAdmin ? `<td><button onclick="deleteTx(${t.id})" style="background:rgba(248,113,113,0.1);border:none;color:var(--red);border-radius:6px;padding:4px 10px;cursor:pointer;font-size:11px;">Delete</button></td>` : ''}
+    </tr>
+  `).join('');
+}
+
+function populateCatFilter() {
+  const cats = [...new Set(state.transactions.map(t => t.category))].sort();
+  const sel = document.getElementById('filter-cat');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">All categories</option>' +
+    cats.map(c => `<option value="${c}"${c===cur?' selected':''}>${c}</option>`).join('');
+}
+
+function renderInsights() {
+  const catData = getCategorySpend();
+  const { income, expense } = getMonthlyData();
+  const months = ['Jan','Feb','Mar','Apr','May','Jun'];
+  const monthKeys = ['2025-01','2025-02','2025-03','2025-04','2025-05','2025-06'];
+
+  const topCat = catData[0];
+  const avgMonthlyExpense = expense.reduce((s,v) => s+v, 0) / expense.filter(v=>v>0).length;
+  const bestMonth = months[expense.indexOf(Math.min(...expense.filter(v=>v>0)))];
+  const savingsRate = income.reduce((s,v) => s+v, 0) > 0 ?
+    Math.round((1 - expense.reduce((s,v) => s+v,0) / income.reduce((s,v)=>s+v,0)) * 100) : 0;
+
+  document.getElementById('insights-grid').innerHTML = `
+    <div class="insight-card">
+      <div class="insight-icon">🏆</div>
+      <div class="insight-title">Top Expense Category</div>
+      <div class="insight-value">${topCat ? topCat[0] : '—'}</div>
+      <div class="insight-desc">${topCat ? '$' + topCat[1].toLocaleString() + ' total spent' : 'No data'}</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">📊</div>
+      <div class="insight-title">Avg Monthly Spend</div>
+      <div class="insight-value">$${Math.round(avgMonthlyExpense).toLocaleString()}</div>
+      <div class="insight-desc">Across active months</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">✨</div>
+      <div class="insight-title">Best Savings Month</div>
+      <div class="insight-value">${bestMonth}</div>
+      <div class="insight-desc">Lowest monthly expenses</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">💰</div>
+      <div class="insight-title">Overall Savings Rate</div>
+      <div class="insight-value" style="color:${savingsRate >= 20 ? 'var(--accent)' : 'var(--amber)'}">${savingsRate}%</div>
+      <div class="insight-desc">${savingsRate >= 20 ? 'Great job!' : 'Consider cutting expenses'}</div>
+    </div>
+  `;
+
+  const maxExp = Math.max(...expense);
+  document.getElementById('month-bars').innerHTML = months.map((m, i) => `
+    <div class="month-row">
+      <span class="month-name">${m}</span>
+      <div class="month-bar-track">
+        <div class="month-bar-fill" style="width:${maxExp > 0 ? Math.round(expense[i]/maxExp*100) : 0}%;background:${expense[i] > avgMonthlyExpense ? 'var(--red)' : 'var(--accent)'}"></div>
+      </div>
+      <span class="month-amt">$${expense[i].toLocaleString()}</span>
+    </div>
+  `).join('');
+}
+
+function renderRole() {
+  const isAdmin = state.role === 'admin';
+  document.getElementById('role-badge').textContent = isAdmin ? 'Admin' : 'Viewer';
+  document.getElementById('role-badge').className = 'badge ' + (isAdmin ? 'badge-admin' : 'badge-viewer');
+  document.querySelectorAll('.role-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.role === state.role);
+  });
+}
+
+function renderAll() {
+  renderSummaryCards();
+  renderTransactions();
+  populateCatFilter();
+  renderInsights();
+  initCharts();
+  initInsightsChart();
+  renderRole();
+}
+
+// ── ACTIONS ───────────────────────────────────────────────────────────────────
+function deleteTx(id) {
+  state.transactions = state.transactions.filter(t => t.id !== id);
+  saveState();
+  renderAll();
+}
+
+window.deleteTx = deleteTx;
+
+// Bottom nav (mobile)
+document.querySelectorAll('.bottom-nav-item').forEach(item => {
+  item.addEventListener('click', () => {
+    const page = item.dataset.page;
+    document.querySelectorAll('.nav-item, .bottom-nav-item').forEach(n => n.classList.remove('active'));
+    document.querySelectorAll(`[data-page="${page}"]`).forEach(n => n.classList.add('active'));
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-' + page).classList.add('active');
+    const titles = { dashboard: 'Overview', transactions: 'Transactions', insights: 'Insights' };
+    document.getElementById('page-title').textContent = titles[page];
+    if (page === 'insights') { renderInsights(); setTimeout(initInsightsChart, 50); }
+    if (page === 'dashboard') { setTimeout(initCharts, 50); }
+  });
+});
+
+// Topbar role toggle (mobile)
+document.querySelectorAll('#topbar-role .role-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.role = btn.dataset.role;
+    saveState();
+    renderRole();
+    renderTransactions();
+  });
+});
+
+// Navigation
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => {
+    const page = item.dataset.page;
+    document.querySelectorAll('.nav-item, .bottom-nav-item').forEach(n => n.classList.remove('active'));
+    document.querySelectorAll(`[data-page="${page}"]`).forEach(n => n.classList.add('active'));
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-' + page).classList.add('active');
+    const titles = { dashboard: 'Overview', transactions: 'Transactions', insights: 'Insights' };
+    document.getElementById('page-title').textContent = titles[page];
+    if (page === 'insights') { renderInsights(); setTimeout(initInsightsChart, 50); }
+    if (page === 'dashboard') { setTimeout(initCharts, 50); }
+  });
+});
+
+// Role
+document.querySelectorAll('.role-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.role = btn.dataset.role;
+    saveState();
+    renderRole();
+    renderTransactions();
+  });
+});
+
+// Search & Filter
+document.getElementById('search-input').addEventListener('input', e => {
+  state.search = e.target.value.toLowerCase();
+  renderTransactions();
+});
+document.getElementById('filter-type').addEventListener('change', e => {
+  state.filterType = e.target.value;
+  renderTransactions();
+});
+document.getElementById('filter-cat').addEventListener('change', e => {
+  state.filterCat = e.target.value;
+  renderTransactions();
+});
+
+// Sort
+document.querySelectorAll('th[data-sort]').forEach(th => {
+  th.addEventListener('click', () => {
+    const key = th.dataset.sort;
+    if (state.sortKey === key) state.sortDir *= -1;
+    else { state.sortKey = key; state.sortDir = -1; }
+    document.querySelectorAll('th[data-sort]').forEach(h => h.classList.remove('sorted'));
+    th.classList.add('sorted');
+    th.querySelector('.sort-icon').textContent = state.sortDir === 1 ? '↑' : '↓';
+    renderTransactions();
+  });
+});
+
+// Modal
+document.getElementById('add-tx-btn').addEventListener('click', () => {
+  document.getElementById('m-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('modal').classList.add('open');
+});
+document.getElementById('modal-cancel').addEventListener('click', () => {
+  document.getElementById('modal').classList.remove('open');
+});
+document.getElementById('modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal')) document.getElementById('modal').classList.remove('open');
+});
+document.getElementById('modal-submit').addEventListener('click', () => {
+  const desc = document.getElementById('m-desc').value.trim();
+  const amount = parseFloat(document.getElementById('m-amount').value);
+  const date = document.getElementById('m-date').value;
+  if (!desc || !amount || !date || amount <= 0) {
+    alert('Please fill in all fields correctly.');
+    return;
+  }
+  state.transactions.push({
+    id: state.nextId++,
+    date,
+    description: desc,
+    category: document.getElementById('m-cat').value,
+    type: document.getElementById('m-type').value,
+    amount
+  });
+  saveState();
+  document.getElementById('modal').classList.remove('open');
+  document.getElementById('m-desc').value = '';
+  document.getElementById('m-amount').value = '';
+  renderAll();
+});
+
+// Export CSV
+document.getElementById('export-csv').addEventListener('click', () => {
+  let tx = [...state.transactions];
+  if (state.search) tx = tx.filter(t => t.description.toLowerCase().includes(state.search) || t.category.toLowerCase().includes(state.search));
+  if (state.filterType) tx = tx.filter(t => t.type === state.filterType);
+  if (state.filterCat) tx = tx.filter(t => t.category === state.filterCat);
+  const header = ['Date','Description','Category','Type','Amount'];
+  const rows = tx.map(t => [`"${t.date}"`, `"${t.description}"`, t.category, t.type, t.amount]);
+  const csv = [header, ...rows].map(r => r.join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'ledger-transactions.csv'; a.click();
+  URL.revokeObjectURL(url);
+});
+
+// Init
+renderAll();
+</script>
+</body>
+</html>
